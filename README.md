@@ -79,7 +79,9 @@ See [Firebase setup](docs/FIREBASE_SETUP.md) for the configuration checklist.
 
 ## Build and test
 
-The GitHub Actions workflow validates the Android project and, when successful, publishes debug/release APK and AAB build artifacts.
+The GitHub Actions workflow runs Firestore emulator security-rule tests, Android unit tests and lint, then builds debug/release APK and AAB artifacts when all checks pass.
+
+Run Firestore security-rule tests locally from the repository root with `npm install --no-audit --no-fund` followed by `npm run test:firestore`.
 
 From Android Studio, use the Gradle tasks:
 
