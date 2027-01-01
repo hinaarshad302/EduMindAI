@@ -1,0 +1,422 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---- Shared Helper Primitives ----
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        (request.auth.token.email_verified == true &&
+         request.auth.token.email == 'hinaarshad044@gmail.com')
+      );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(value) {
+      return value is timestamp && value <= request.time;
+    }
+
+    function isOptionalString(data, field, maxLen) {
+      return !(field in data) || data[field] == null || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    // ---- Validation Helpers ----
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 120 &&
+        isOptionalString(data, 'email', 254) &&
+        isOptionalString(data, 'educationLevel', 60) &&
+        isOptionalString(data, 'institution', 160) &&
+        isOptionalString(data, 'degreeProgram', 160) &&
+        isOptionalString(data, 'department', 120) &&
+        isOptionalString(data, 'semester', 40) &&
+        isOptionalString(data, 'learningGoals', 500) &&
+        data.appLanguage in ['EN', 'UR'] &&
+        data.aiLanguage in ['EN', 'UR', 'MATCH'] &&
+        data.onboardingCompleted is bool &&
+        data.planTier in ['FREE', 'PRO', 'PREMIUM'] &&
+        (!('aiRequestsUsed' in data) || (data.aiRequestsUsed is int && data.aiRequestsUsed >= 0 && data.aiRequestsUsed <= 1000000)) &&
+        (!('totalStudyMinutes' in data) || (data.totalStudyMinutes is int && data.totalStudyMinutes >= 0 && data.totalStudyMinutes <= 10000000)) &&
+        (!('streakDays' in data) || (data.streakDays is int && data.streakDays >= 0 && data.streakDays <= 36500));
+    }
+
+    function isValidNote(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+        data.content is string && data.content.size() >= 1 && data.content.size() <= 20000 &&
+        data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 100 &&
+        data.category is string && data.category.size() >= 1 && data.category.size() <= 60 &&
+        data.language in ['EN', 'UR'] &&
+        data.pinned is bool &&
+        data.source in ['AI', 'PERSONAL'];
+    }
+
+    function isValidConversation(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+        data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 100 &&
+        data.level in ['BEGINNER', 'INTERMEDIATE', 'ADVANCED'] &&
+        data.language in ['EN', 'UR', 'MATCH'] &&
+        isOptionalString(data, 'lastMessagePreview', 240) &&
+        data.messageCount is int && data.messageCount >= 0 && data.messageCount <= 5000;
+    }
+
+    function isValidChatMessage(data) {
+      return data.role in ['user', 'model'] &&
+        data.text is string && data.text.size() >= 1 && data.text.size() <= 20000 &&
+        data.language in ['EN', 'UR', 'MATCH'];
+    }
+
+    function isValidPdfDocument(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+        data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 260 &&
+        data.contentUri is string && data.contentUri.size() >= 1 && data.contentUri.size() <= 2000 &&
+        data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 100 &&
+        data.category is string && data.category.size() >= 1 && data.category.size() <= 60 &&
+        data.sizeBytes is int && data.sizeBytes >= 0 && data.sizeBytes <= 500000000 &&
+        data.pageCount is int && data.pageCount >= 0 && data.pageCount <= 5000 &&
+        isOptionalString(data, 'summaryText', 10000);
+    }
+
+    function isValidQuizRecord(data) {
+      return data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 100 &&
+        data.topic is string && data.topic.size() >= 1 && data.topic.size() <= 200 &&
+        data.difficulty in ['BEGINNER', 'INTERMEDIATE', 'ADVANCED'] &&
+        data.language in ['EN', 'UR'] &&
+        data.totalQuestions is int && data.totalQuestions >= 1 && data.totalQuestions <= 50 &&
+        data.correctCount is int && data.correctCount >= 0 && data.correctCount <= data.totalQuestions &&
+        data.scorePercent is int && data.scorePercent >= 0 && data.scorePercent <= 100 &&
+        data.completed is bool;
+    }
+
+    function isValidFlashcard(data) {
+      return data.deckName is string && data.deckName.size() >= 1 && data.deckName.size() <= 120 &&
+        data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 100 &&
+        data.front is string && data.front.size() >= 1 && data.front.size() <= 1000 &&
+        data.back is string && data.back.size() >= 1 && data.back.size() <= 2000 &&
+        data.language in ['EN', 'UR'] &&
+        data.learned is bool &&
+        data.reviewCount is int && data.reviewCount >= 0 && data.reviewCount <= 10000;
+    }
+
+    function isValidRoadmap(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+        data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 100 &&
+        data.level in ['BEGINNER', 'INTERMEDIATE', 'ADVANCED'] &&
+        data.language in ['EN', 'UR'] &&
+        isOptionalString(data, 'goal', 500) &&
+        data.completedMilestones is int && data.completedMilestones >= 0 &&
+        data.totalMilestones is int && data.totalMilestones >= 0 && data.totalMilestones <= 30 &&
+        data.milestones is list && data.milestones.size() <= 30;
+    }
+
+    function isValidExamSchedule(data) {
+      return data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 100 &&
+        data.examTitle is string && data.examTitle.size() >= 1 && data.examTitle.size() <= 160 &&
+        data.examType is string && data.examType.size() >= 1 && data.examType.size() <= 60 &&
+        data.examDateMillis is int && data.examDateMillis > 0 &&
+        data.targetScore is int && data.targetScore >= 0 && data.targetScore <= 100 &&
+        data.progressPercent is int && data.progressPercent >= 0 && data.progressPercent <= 100 &&
+        isOptionalString(data, 'dailyPlan', 5000);
+    }
+
+    function isValidSupportTicket(data) {
+      return data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 160 &&
+        data.message is string && data.message.size() >= 1 && data.message.size() <= 4000 &&
+        data.category in ['SUPPORT', 'BILLING', 'FEEDBACK', 'ACCOUNT'] &&
+        data.status in ['OPEN', 'RESOLVED'];
+    }
+
+    function isValidPastPaper(data) {
+      return data.submittedBy is string && data.submittedBy.size() >= 1 && data.submittedBy.size() <= 128 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+        data.institution is string && data.institution.size() >= 1 && data.institution.size() <= 160 &&
+        data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 100 &&
+        isOptionalString(data, 'courseCode', 40) &&
+        isOptionalString(data, 'semester', 40) &&
+        data.year is int && data.year >= 1980 && data.year <= 2100 &&
+        data.examType is string && data.examType.size() >= 1 && data.examType.size() <= 60 &&
+        data.status in ['PENDING_REVIEW', 'APPROVED', 'REJECTED'] &&
+        isOptionalString(data, 'questionText', 15000) &&
+        isOptionalString(data, 'aiSolutionText', 15000) &&
+        data.officialVerified is bool;
+    }
+
+    function isValidAnnouncement(data) {
+      return data.titleEn is string && data.titleEn.size() >= 1 && data.titleEn.size() <= 200 &&
+        isOptionalString(data, 'titleUr', 200) &&
+        data.bodyEn is string && data.bodyEn.size() >= 1 && data.bodyEn.size() <= 4000 &&
+        isOptionalString(data, 'bodyUr', 4000) &&
+        data.category in ['ANNOUNCEMENT', 'FAQ'] &&
+        data.published is bool;
+    }
+
+    // ---- Admins Registry (Read own flag only; written server-side / Console) ----
+    match /admins/{adminUid} {
+      allow get: if isOwner(adminUid) || isAdmin();
+      allow list, create, update, delete: if false;
+    }
+
+    // ---- Users (Private Profile & Subcollections) ----
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isValidId(userId) &&
+        isOwner(userId) &&
+        incoming().userId == request.auth.uid &&
+        incoming().planTier == 'FREE' &&
+        incoming().keys().hasAll(['userId', 'fullName', 'appLanguage', 'aiLanguage', 'planTier', 'onboardingCompleted', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'fullName', 'email', 'educationLevel', 'institution', 'degreeProgram', 'department', 'semester', 'appLanguage', 'aiLanguage', 'learningGoals', 'onboardingCompleted', 'planTier', 'aiRequestsUsed', 'totalStudyMinutes', 'streakDays', 'createdAt', 'updatedAt']) &&
+        isValidTimestamp(incoming().createdAt) &&
+        isValidTimestamp(incoming().updatedAt) &&
+        isValidUserProfile(incoming());
+
+      allow update: if isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        isValidTimestamp(incoming().updatedAt) && (
+          (isOwner(userId) &&
+            incoming().planTier == existing().planTier &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'email', 'educationLevel', 'institution', 'degreeProgram', 'department', 'semester', 'appLanguage', 'aiLanguage', 'learningGoals', 'onboardingCompleted', 'aiRequestsUsed', 'totalStudyMinutes', 'streakDays', 'updatedAt'])) ||
+          (isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['planTier', 'updatedAt']))
+        );
+
+      allow delete: if isValidId(userId) && isOwner(userId);
+
+      // Notes
+      match /notes/{noteId} {
+        allow list: if isOwner(userId);
+        allow get: if isValidId(noteId) && isOwner(userId);
+        allow create: if isValidId(noteId) && isOwner(userId) &&
+          incoming().keys().hasAll(['title', 'content', 'subject', 'category', 'language', 'pinned', 'source', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['title', 'content', 'subject', 'category', 'language', 'pinned', 'source', 'createdAt', 'updatedAt']) &&
+          isValidTimestamp(incoming().createdAt) &&
+          isValidTimestamp(incoming().updatedAt) &&
+          isValidNote(incoming());
+        allow update: if isValidId(noteId) && isOwner(userId) &&
+          isValidNote(incoming()) &&
+          incoming().createdAt == existing().createdAt &&
+          isValidTimestamp(incoming().updatedAt) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'content', 'subject', 'category', 'language', 'pinned', 'source', 'updatedAt']);
+        allow delete: if isValidId(noteId) && isOwner(userId);
+      }
+
+      // Conversations & Messages
+      match /conversations/{convId} {
+        allow list: if isOwner(userId);
+        allow get: if isValidId(convId) && isOwner(userId);
+        allow create: if isValidId(convId) && isOwner(userId) &&
+          incoming().keys().hasAll(['title', 'subject', 'level', 'language', 'messageCount', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['title', 'subject', 'level', 'language', 'lastMessagePreview', 'messageCount', 'createdAt', 'updatedAt']) &&
+          isValidTimestamp(incoming().createdAt) &&
+          isValidTimestamp(incoming().updatedAt) &&
+          isValidConversation(incoming());
+        allow update: if isValidId(convId) && isOwner(userId) &&
+          isValidConversation(incoming()) &&
+          incoming().createdAt == existing().createdAt &&
+          isValidTimestamp(incoming().updatedAt) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'subject', 'level', 'language', 'lastMessagePreview', 'messageCount', 'updatedAt']);
+        allow delete: if isValidId(convId) && isOwner(userId);
+
+        match /messages/{msgId} {
+          allow list: if isOwner(userId);
+          allow get: if isValidId(msgId) && isOwner(userId);
+          allow create: if isValidId(msgId) && isOwner(userId) &&
+            incoming().keys().hasAll(['role', 'text', 'language', 'createdAt']) &&
+            incoming().keys().hasOnly(['role', 'text', 'language', 'createdAt']) &&
+            isValidTimestamp(incoming().createdAt) &&
+            isValidChatMessage(incoming());
+          allow update: if false;
+          allow delete: if isValidId(msgId) && isOwner(userId);
+        }
+      }
+
+      // PDF Documents metadata
+      match /documents/{docId} {
+        allow list: if isOwner(userId);
+        allow get: if isValidId(docId) && isOwner(userId);
+        allow create: if isValidId(docId) && isOwner(userId) &&
+          incoming().keys().hasAll(['title', 'fileName', 'contentUri', 'subject', 'category', 'sizeBytes', 'pageCount', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['title', 'fileName', 'contentUri', 'subject', 'category', 'sizeBytes', 'pageCount', 'summaryText', 'createdAt', 'updatedAt']) &&
+          isValidTimestamp(incoming().createdAt) &&
+          isValidTimestamp(incoming().updatedAt) &&
+          isValidPdfDocument(incoming());
+        allow update: if isValidId(docId) && isOwner(userId) &&
+          isValidPdfDocument(incoming()) &&
+          incoming().createdAt == existing().createdAt &&
+          isValidTimestamp(incoming().updatedAt) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'subject', 'category', 'pageCount', 'summaryText', 'updatedAt']);
+        allow delete: if isValidId(docId) && isOwner(userId);
+      }
+
+      // Quizzes
+      match /quizzes/{quizId} {
+        allow list: if isOwner(userId);
+        allow get: if isValidId(quizId) && isOwner(userId);
+        allow create: if isValidId(quizId) && isOwner(userId) &&
+          incoming().keys().hasAll(['subject', 'topic', 'difficulty', 'language', 'totalQuestions', 'correctCount', 'scorePercent', 'completed', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['subject', 'topic', 'difficulty', 'language', 'totalQuestions', 'correctCount', 'scorePercent', 'completed', 'createdAt', 'updatedAt']) &&
+          isValidTimestamp(incoming().createdAt) &&
+          isValidTimestamp(incoming().updatedAt) &&
+          isValidQuizRecord(incoming());
+        allow update: if isValidId(quizId) && isOwner(userId) &&
+          isValidQuizRecord(incoming()) &&
+          incoming().createdAt == existing().createdAt &&
+          isValidTimestamp(incoming().updatedAt) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['correctCount', 'scorePercent', 'completed', 'updatedAt']);
+        allow delete: if isValidId(quizId) && isOwner(userId);
+      }
+
+      // Flashcards
+      match /flashcards/{cardId} {
+        allow list: if isOwner(userId);
+        allow get: if isValidId(cardId) && isOwner(userId);
+        allow create: if isValidId(cardId) && isOwner(userId) &&
+          incoming().keys().hasAll(['deckName', 'subject', 'front', 'back', 'language', 'learned', 'reviewCount', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['deckName', 'subject', 'front', 'back', 'language', 'learned', 'reviewCount', 'createdAt', 'updatedAt']) &&
+          isValidTimestamp(incoming().createdAt) &&
+          isValidTimestamp(incoming().updatedAt) &&
+          isValidFlashcard(incoming());
+        allow update: if isValidId(cardId) && isOwner(userId) &&
+          isValidFlashcard(incoming()) &&
+          incoming().createdAt == existing().createdAt &&
+          isValidTimestamp(incoming().updatedAt) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['learned', 'reviewCount', 'front', 'back', 'deckName', 'updatedAt']);
+        allow delete: if isValidId(cardId) && isOwner(userId);
+      }
+
+      // Learning Roadmaps
+      match /roadmaps/{roadmapId} {
+        allow list: if isOwner(userId);
+        allow get: if isValidId(roadmapId) && isOwner(userId);
+        allow create: if isValidId(roadmapId) && isOwner(userId) &&
+          incoming().keys().hasAll(['title', 'subject', 'level', 'language', 'completedMilestones', 'totalMilestones', 'milestones', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['title', 'subject', 'level', 'language', 'goal', 'completedMilestones', 'totalMilestones', 'milestones', 'createdAt', 'updatedAt']) &&
+          isValidTimestamp(incoming().createdAt) &&
+          isValidTimestamp(incoming().updatedAt) &&
+          isValidRoadmap(incoming());
+        allow update: if isValidId(roadmapId) && isOwner(userId) &&
+          isValidRoadmap(incoming()) &&
+          incoming().createdAt == existing().createdAt &&
+          isValidTimestamp(incoming().updatedAt) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['completedMilestones', 'milestones', 'updatedAt']);
+        allow delete: if isValidId(roadmapId) && isOwner(userId);
+      }
+
+      // Exam Schedules
+      match /exams/{examId} {
+        allow list: if isOwner(userId);
+        allow get: if isValidId(examId) && isOwner(userId);
+        allow create: if isValidId(examId) && isOwner(userId) &&
+          incoming().keys().hasAll(['subject', 'examTitle', 'examType', 'examDateMillis', 'targetScore', 'progressPercent', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['subject', 'examTitle', 'examType', 'examDateMillis', 'targetScore', 'progressPercent', 'dailyPlan', 'createdAt', 'updatedAt']) &&
+          isValidTimestamp(incoming().createdAt) &&
+          isValidTimestamp(incoming().updatedAt) &&
+          isValidExamSchedule(incoming());
+        allow update: if isValidId(examId) && isOwner(userId) &&
+          isValidExamSchedule(incoming()) &&
+          incoming().createdAt == existing().createdAt &&
+          isValidTimestamp(incoming().updatedAt) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['examTitle', 'examDateMillis', 'targetScore', 'progressPercent', 'dailyPlan', 'updatedAt']);
+        allow delete: if isValidId(examId) && isOwner(userId);
+      }
+
+      // Support & Billing Tickets
+      match /tickets/{ticketId} {
+        allow list: if isOwner(userId) || isAdmin();
+        allow get: if isValidId(ticketId) && (isOwner(userId) || isAdmin());
+        allow create: if isValidId(ticketId) && isOwner(userId) &&
+          incoming().status == 'OPEN' &&
+          incoming().keys().hasAll(['subject', 'message', 'category', 'status', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['subject', 'message', 'category', 'status', 'createdAt', 'updatedAt']) &&
+          isValidTimestamp(incoming().createdAt) &&
+          isValidTimestamp(incoming().updatedAt) &&
+          isValidSupportTicket(incoming());
+        allow update: if isValidId(ticketId) && isAdmin() &&
+          isValidSupportTicket(incoming()) &&
+          incoming().createdAt == existing().createdAt &&
+          isValidTimestamp(incoming().updatedAt) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+        allow delete: if isValidId(ticketId) && (isOwner(userId) || isAdmin());
+      }
+    }
+
+    // ---- Shared Past Papers Catalog ----
+    match /past_papers/{paperId} {
+      allow list: if isSignedIn() && (
+        existing().status == 'APPROVED' ||
+        existing().submittedBy == request.auth.uid ||
+        isAdmin()
+      );
+      allow get: if isValidId(paperId) && isSignedIn() && (
+        existing().status == 'APPROVED' ||
+        existing().submittedBy == request.auth.uid ||
+        isAdmin()
+      );
+      allow create: if isValidId(paperId) && isSignedIn() &&
+        incoming().submittedBy == request.auth.uid &&
+        (isAdmin() || (incoming().status == 'PENDING_REVIEW' && incoming().officialVerified == false)) &&
+        incoming().keys().hasAll(['submittedBy', 'title', 'institution', 'subject', 'year', 'examType', 'status', 'officialVerified', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['submittedBy', 'title', 'institution', 'subject', 'courseCode', 'semester', 'year', 'examType', 'status', 'questionText', 'aiSolutionText', 'officialVerified', 'createdAt', 'updatedAt']) &&
+        isValidTimestamp(incoming().createdAt) &&
+        isValidTimestamp(incoming().updatedAt) &&
+        isValidPastPaper(incoming());
+      allow update: if isValidId(paperId) && isValidPastPaper(incoming()) &&
+        incoming().submittedBy == existing().submittedBy &&
+        incoming().createdAt == existing().createdAt &&
+        isValidTimestamp(incoming().updatedAt) && (
+          (isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'officialVerified', 'aiSolutionText', 'updatedAt'])) ||
+          (isSignedIn() && existing().submittedBy == request.auth.uid &&
+            incoming().status == existing().status &&
+            incoming().officialVerified == existing().officialVerified &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['aiSolutionText', 'questionText', 'updatedAt']))
+        );
+      allow delete: if isValidId(paperId) && (isAdmin() || (isSignedIn() && existing().submittedBy == request.auth.uid && existing().status == 'PENDING_REVIEW'));
+    }
+
+    // ---- Shared Announcements & FAQs ----
+    match /announcements/{announcementId} {
+      allow list: if isSignedIn() && (existing().published == true || isAdmin());
+      allow get: if isValidId(announcementId) && isSignedIn() && (existing().published == true || isAdmin());
+      allow create: if isValidId(announcementId) && isAdmin() &&
+        incoming().keys().hasAll(['titleEn', 'bodyEn', 'category', 'published', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['titleEn', 'titleUr', 'bodyEn', 'bodyUr', 'category', 'published', 'createdAt', 'updatedAt']) &&
+        isValidTimestamp(incoming().createdAt) &&
+        isValidTimestamp(incoming().updatedAt) &&
+        isValidAnnouncement(incoming());
+      allow update: if isValidId(announcementId) && isAdmin() &&
+        isValidAnnouncement(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        isValidTimestamp(incoming().updatedAt) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['titleEn', 'titleUr', 'bodyEn', 'bodyUr', 'category', 'published', 'updatedAt']);
+      allow delete: if isValidId(announcementId) && isAdmin();
+    }
+  }
+}

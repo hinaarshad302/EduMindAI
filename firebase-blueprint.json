@@ -1,0 +1,265 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Student profile, onboarding info, language preferences, and usage metrics.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "fullName": { "type": "string", "description": "Display name." },
+        "email": { "type": "string", "description": "User email address." },
+        "educationLevel": { "type": "string", "description": "School, College, University, or Professional." },
+        "institution": { "type": "string", "description": "Institution or university name." },
+        "degreeProgram": { "type": "string", "description": "Degree program name." },
+        "department": { "type": "string", "description": "Academic department." },
+        "semester": { "type": "string", "description": "Current semester or grade." },
+        "appLanguage": { "type": "string", "enum": ["EN", "UR"], "description": "UI language preference." },
+        "aiLanguage": { "type": "string", "enum": ["EN", "UR", "MATCH"], "description": "AI response language preference." },
+        "learningGoals": { "type": "string", "description": "Student learning goals." },
+        "onboardingCompleted": { "type": "boolean", "description": "Whether onboarding flow was completed." },
+        "planTier": { "type": "string", "enum": ["FREE", "PRO", "PREMIUM"], "description": "Subscription tier." },
+        "aiRequestsUsed": { "type": "integer", "description": "Cumulative AI requests used." },
+        "totalStudyMinutes": { "type": "integer", "description": "Cumulative tracked study minutes." },
+        "streakDays": { "type": "integer", "description": "Consecutive active learning days." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["userId", "fullName", "appLanguage", "aiLanguage", "planTier", "onboardingCompleted", "createdAt", "updatedAt"]
+    },
+    "StudyNote": {
+      "title": "StudyNote",
+      "description": "Personal or AI-generated study note.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "content": { "type": "string" },
+        "subject": { "type": "string" },
+        "category": { "type": "string" },
+        "language": { "type": "string", "enum": ["EN", "UR"] },
+        "pinned": { "type": "boolean" },
+        "source": { "type": "string", "enum": ["AI", "PERSONAL"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "content", "subject", "category", "language", "pinned", "source", "createdAt", "updatedAt"]
+    },
+    "Conversation": {
+      "title": "Conversation",
+      "description": "AI Tutor conversation session metadata.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "subject": { "type": "string" },
+        "level": { "type": "string", "enum": ["BEGINNER", "INTERMEDIATE", "ADVANCED"] },
+        "language": { "type": "string", "enum": ["EN", "UR", "MATCH"] },
+        "lastMessagePreview": { "type": "string" },
+        "messageCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "subject", "level", "language", "messageCount", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Individual message inside an AI Tutor conversation.",
+      "type": "object",
+      "properties": {
+        "role": { "type": "string", "enum": ["user", "model"] },
+        "text": { "type": "string" },
+        "language": { "type": "string", "enum": ["EN", "UR", "MATCH"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["role", "text", "language", "createdAt"]
+    },
+    "PdfDocument": {
+      "title": "PdfDocument",
+      "description": "PDF document metadata linked to a device SAF document URI.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "fileName": { "type": "string" },
+        "contentUri": { "type": "string" },
+        "subject": { "type": "string" },
+        "category": { "type": "string" },
+        "sizeBytes": { "type": "integer" },
+        "pageCount": { "type": "integer" },
+        "summaryText": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "fileName", "contentUri", "subject", "category", "sizeBytes", "pageCount", "createdAt", "updatedAt"]
+    },
+    "QuizRecord": {
+      "title": "QuizRecord",
+      "description": "Generated AI quiz and attempt score.",
+      "type": "object",
+      "properties": {
+        "subject": { "type": "string" },
+        "topic": { "type": "string" },
+        "difficulty": { "type": "string", "enum": ["BEGINNER", "INTERMEDIATE", "ADVANCED"] },
+        "language": { "type": "string", "enum": ["EN", "UR"] },
+        "totalQuestions": { "type": "integer" },
+        "correctCount": { "type": "integer" },
+        "scorePercent": { "type": "integer" },
+        "completed": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["subject", "topic", "difficulty", "language", "totalQuestions", "correctCount", "scorePercent", "completed", "createdAt", "updatedAt"]
+    },
+    "Flashcard": {
+      "title": "Flashcard",
+      "description": "Study flashcard generated by AI or created by student.",
+      "type": "object",
+      "properties": {
+        "deckName": { "type": "string" },
+        "subject": { "type": "string" },
+        "front": { "type": "string" },
+        "back": { "type": "string" },
+        "language": { "type": "string", "enum": ["EN", "UR"] },
+        "learned": { "type": "boolean" },
+        "reviewCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["deckName", "subject", "front", "back", "language", "learned", "reviewCount", "createdAt", "updatedAt"]
+    },
+    "LearningRoadmap": {
+      "title": "LearningRoadmap",
+      "description": "Personalized learning plan with ordered milestones.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "subject": { "type": "string" },
+        "level": { "type": "string", "enum": ["BEGINNER", "INTERMEDIATE", "ADVANCED"] },
+        "language": { "type": "string", "enum": ["EN", "UR"] },
+        "goal": { "type": "string" },
+        "completedMilestones": { "type": "integer" },
+        "totalMilestones": { "type": "integer" },
+        "milestones": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "subject", "level", "language", "completedMilestones", "totalMilestones", "milestones", "createdAt", "updatedAt"]
+    },
+    "ExamSchedule": {
+      "title": "ExamSchedule",
+      "description": "Upcoming exam entry and preparation plan.",
+      "type": "object",
+      "properties": {
+        "subject": { "type": "string" },
+        "examTitle": { "type": "string" },
+        "examType": { "type": "string" },
+        "examDateMillis": { "type": "integer" },
+        "targetScore": { "type": "integer" },
+        "progressPercent": { "type": "integer" },
+        "dailyPlan": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["subject", "examTitle", "examType", "examDateMillis", "targetScore", "progressPercent", "createdAt", "updatedAt"]
+    },
+    "PastPaper": {
+      "title": "PastPaper",
+      "description": "User-submitted or admin-approved academic past paper entry.",
+      "type": "object",
+      "properties": {
+        "submittedBy": { "type": "string" },
+        "title": { "type": "string" },
+        "institution": { "type": "string" },
+        "subject": { "type": "string" },
+        "courseCode": { "type": "string" },
+        "semester": { "type": "string" },
+        "year": { "type": "integer" },
+        "examType": { "type": "string" },
+        "status": { "type": "string", "enum": ["PENDING_REVIEW", "APPROVED", "REJECTED"] },
+        "questionText": { "type": "string" },
+        "aiSolutionText": { "type": "string" },
+        "officialVerified": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["submittedBy", "title", "institution", "subject", "year", "examType", "status", "officialVerified", "createdAt", "updatedAt"]
+    },
+    "SupportTicket": {
+      "title": "SupportTicket",
+      "description": "Support, billing inquiry, or account request submitted by a student.",
+      "type": "object",
+      "properties": {
+        "subject": { "type": "string" },
+        "message": { "type": "string" },
+        "category": { "type": "string", "enum": ["SUPPORT", "BILLING", "FEEDBACK", "ACCOUNT"] },
+        "status": { "type": "string", "enum": ["OPEN", "RESOLVED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["subject", "message", "category", "status", "createdAt", "updatedAt"]
+    },
+    "Announcement": {
+      "title": "Announcement",
+      "description": "Admin-managed announcement or FAQ visible to students.",
+      "type": "object",
+      "properties": {
+        "titleEn": { "type": "string" },
+        "titleUr": { "type": "string" },
+        "bodyEn": { "type": "string" },
+        "bodyUr": { "type": "string" },
+        "category": { "type": "string", "enum": ["ANNOUNCEMENT", "FAQ"] },
+        "published": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["titleEn", "bodyEn", "category", "published", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private student profile, language preferences, and usage metrics."
+    },
+    "/users/{userId}/notes/{noteId}": {
+      "schema": { "$ref": "#/entities/StudyNote" },
+      "description": "User's personal and AI-generated notes."
+    },
+    "/users/{userId}/conversations/{convId}": {
+      "schema": { "$ref": "#/entities/Conversation" },
+      "description": "AI Tutor conversation metadata."
+    },
+    "/users/{userId}/conversations/{convId}/messages/{msgId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Messages inside an AI Tutor conversation."
+    },
+    "/users/{userId}/documents/{docId}": {
+      "schema": { "$ref": "#/entities/PdfDocument" },
+      "description": "Student's PDF document metadata entries."
+    },
+    "/users/{userId}/quizzes/{quizId}": {
+      "schema": { "$ref": "#/entities/QuizRecord" },
+      "description": "Student's AI quizzes and scores."
+    },
+    "/users/{userId}/flashcards/{cardId}": {
+      "schema": { "$ref": "#/entities/Flashcard" },
+      "description": "Student's flashcards."
+    },
+    "/users/{userId}/roadmaps/{roadmapId}": {
+      "schema": { "$ref": "#/entities/LearningRoadmap" },
+      "description": "Student's personalized learning roadmaps."
+    },
+    "/users/{userId}/exams/{examId}": {
+      "schema": { "$ref": "#/entities/ExamSchedule" },
+      "description": "Student's exam schedule and preparation targets."
+    },
+    "/users/{userId}/tickets/{ticketId}": {
+      "schema": { "$ref": "#/entities/SupportTicket" },
+      "description": "Student's support and billing tickets."
+    },
+    "/past_papers/{paperId}": {
+      "schema": { "$ref": "#/entities/PastPaper" },
+      "description": "Academic past papers submitted for review or approved by admins."
+    },
+    "/announcements/{announcementId}": {
+      "schema": { "$ref": "#/entities/Announcement" },
+      "description": "Admin-managed announcements and FAQs."
+    }
+  }
+}

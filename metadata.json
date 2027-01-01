@@ -1,0 +1,6 @@
+{
+  "name": "EduMind AI",
+  "description": "International AI-powered Education SaaS platform with English and Urdu RTL support, Gemini AI Tutor, Notes, PDF Assistant, Past Papers, Quizzes, Flashcards, Learning Roadmap, and Exam Preparation.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
