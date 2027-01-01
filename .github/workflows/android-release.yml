@@ -7,6 +7,10 @@ on:
     branches: [main, "release/**"]
   workflow_dispatch:
 
+concurrency:
+  group: edumindai-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -22,6 +26,17 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install Firestore test dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Run Firestore security rules tests
+        run: npm run test:firestore
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
