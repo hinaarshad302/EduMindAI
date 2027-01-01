@@ -18,10 +18,10 @@ This guide lists the manual Firebase Console work required before the app can co
 
 ## 3. Cloud Firestore
 1. Create the Firestore database in the required region and choose the correct database ID.
-2. Confirm that the database ID matches Android resource `firestore_database_id` and the database entry in `firebase.json`.
+2. The current code expects database ID `ai-studio-android-eduminda-314d9a49-3028-4c2e-9fd4-6f0f4fbcdd78`. Create that named database in the Firebase project, or change both Android resource `firestore_database_id` and the database entry in `firebase.json` to the database ID you actually created.
 3. Review `firestore.rules` and `firebase-blueprint.json`.
 4. Deploy rules only to the intended Firebase project and database.
-5. Run emulator rule tests before production deployment.
+5. Run emulator rule tests before production deployment. From the repository root, install the Node test dependencies with `npm install --no-audit --no-fund`, then run `npm run test:firestore`.
 
 **Important:** A database ID mismatch can make the app read from a different database or fail to connect. Do not deploy rules until the project and database have been verified.
 
@@ -40,7 +40,11 @@ Model identifiers and capabilities can change. Verify them in Firebase documenta
 - Current code uses a reCAPTCHA provider and a site-key resource for release builds. Confirm that this provider is supported and correctly configured for this Firebase project and Android app. If switching providers, update dependencies and initialization code together.
 - Enable enforcement only after valid tokens are observed for all required Firebase products.
 
-## 6. Release checks
+## 6. Admin provisioning
+
+Admin privileges are now based only on a document at `/admins/{firebaseAuthUid}`. The Android client and Firestore rules do not allow users to create or edit these documents. Provision the admin document through the Firebase Console or a trusted Admin SDK process after verifying the account UID. Never use a client app to grant admin access.
+
+## 7. Release checks
 - Verify Firebase project ID, Android app registration and database ID.
 - Verify Google OAuth configuration and signing SHA fingerprints.
 - Verify Firestore rules and emulator test results.
