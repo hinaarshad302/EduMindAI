@@ -54,7 +54,7 @@ class EduMindViewModel(
     private val initialAppLanguage: String
 ) : ViewModel() {
 
-    private val _isAdmin = MutableStateFlow(repo.isCurrentUserBootstrappedAdmin())
+    private val _isAdmin = MutableStateFlow(false)
     val isAdmin: StateFlow<Boolean> = _isAdmin.asStateFlow()
 
     private val _toastMessage = MutableSharedFlow<String>(extraBufferCapacity = 8)
