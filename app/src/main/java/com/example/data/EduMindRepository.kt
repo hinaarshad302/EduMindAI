@@ -21,8 +21,6 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.tasks.await
 
-private const val ADMIN_EMAIL = "hinaarshad044@gmail.com"
-
 class EduMindRepository(
     private val db: FirebaseFirestore,
     private val auth: FirebaseAuth = Firebase.auth
@@ -39,13 +37,8 @@ class EduMindRepository(
 
     private fun userDoc(uid: String) = db.collection("users").document(uid)
 
-    fun isCurrentUserBootstrappedAdmin(): Boolean {
-        val user = auth.currentUser ?: return false
-        return user.isEmailVerified && user.email.equals(ADMIN_EMAIL, ignoreCase = true)
-    }
-
     suspend fun checkIsAdmin(uid: String): Boolean {
-        if (isCurrentUserBootstrappedAdmin()) return true
+        if (auth.currentUser?.uid != uid) return false
         return try {
             db.collection("admins").document(uid).get().await().exists()
         } catch (e: CancellationException) {
