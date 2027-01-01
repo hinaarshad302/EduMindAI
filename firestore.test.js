@@ -10,7 +10,6 @@ let testEnv;
 const PROJECT_ID = process.env.GCP_PROJECT || "demo-no-project";
 const ALICE = "alice_uid_001";
 const BOB = "bob_uid_002";
-const ADMIN_EMAIL = "hinaarshad044@gmail.com";
 
 const [host, portStr] = (process.env.FIRESTORE_EMULATOR_HOST || "127.0.0.1:8085").split(":");
 const port = parseInt(portStr, 10);
@@ -33,6 +32,14 @@ beforeEach(async () => {
 
 const pastTime = () => new Date(Date.now() - 2000);
 const futureTime = () => new Date(Date.now() + 60000);
+
+async function seedAdmin(uid) {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await context.firestore().collection("admins").doc(uid).set({
+      createdAt: pastTime(),
+    });
+  });
+}
 
 function validProfile(uid) {
   return {
@@ -265,16 +272,14 @@ test("User-scoped notes, conversations, PDFs, quizzes, flashcards, roadmaps, exa
   );
 });
 
-test("Past papers: user submits PENDING_REVIEW only, cannot spoof APPROVED/officialVerified; admin can moderate; email spoofing fails", async () => {
+test("Past papers: users cannot self-approve; only registered admins can moderate", async () => {
   const aliceDb = testEnv.authenticatedContext(ALICE).firestore();
   const spoofAdminDb = testEnv.authenticatedContext("spoof_uid", {
-    email: ADMIN_EMAIL,
-    email_verified: false,
-  }).firestore();
-  const realAdminDb = testEnv.authenticatedContext("admin_uid", {
-    email: ADMIN_EMAIL,
+    email: "admin@example.com",
     email_verified: true,
   }).firestore();
+  await seedAdmin("admin_uid");
+  const realAdminDb = testEnv.authenticatedContext("admin_uid").firestore();
   const ts = pastTime();
 
   // Normal user cannot submit APPROVED or officialVerified
@@ -317,7 +322,7 @@ test("Past papers: user submits PENDING_REVIEW only, cannot spoof APPROVED/offic
   await assertSucceeds(aliceDb.collection("past_papers").where("submittedBy", "==", ALICE).get());
   await assertFails(aliceDb.collection("past_papers").get());
 
-  // Spoofed unverified admin email CANNOT approve
+  // A verified email alone does not grant admin privileges
   await assertFails(
     spoofAdminDb.collection("past_papers").doc("p_1").update({
       status: "APPROVED",
@@ -326,7 +331,7 @@ test("Past papers: user submits PENDING_REVIEW only, cannot spoof APPROVED/offic
     })
   );
 
-  // Verified admin CAN approve
+  // A UID explicitly registered in /admins CAN approve
   await assertSucceeds(
     realAdminDb.collection("past_papers").doc("p_1").update({
       status: "APPROVED",
@@ -340,11 +345,9 @@ test("Past papers: user submits PENDING_REVIEW only, cannot spoof APPROVED/offic
   await assertSucceeds(bobDb.collection("past_papers").where("status", "==", "APPROVED").get());
 });
 
-test("Announcements: only verified admin can publish; signed-in users query published==true", async () => {
-  const realAdminDb = testEnv.authenticatedContext("admin_uid", {
-    email: ADMIN_EMAIL,
-    email_verified: true,
-  }).firestore();
+test("Announcements: only registered admins can publish; signed-in users query published==true", async () => {
+  await seedAdmin("admin_uid");
+  const realAdminDb = testEnv.authenticatedContext("admin_uid").firestore();
   const aliceDb = testEnv.authenticatedContext(ALICE).firestore();
   const ts = pastTime();
 
